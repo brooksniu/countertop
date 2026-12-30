@@ -17,7 +17,18 @@ export class Picker {
     this.view = view;
     this.term = view.term;
     this.prompt = new Prompt(view);
-    const button = (label, action) => h('button', { type: 'button', onpointerdown: (event) => event.preventDefault(), onclick: action }, label);
+    const button = (label, action) => {
+      const node = h('button', { type: 'button', onpointerdown: (event) => event.preventDefault(), onclick: action }, label);
+      // An iPhone puts its keyboard away before it clicks. The program is told, the terminal gets another size, and
+      // either closes this bar, so the click would go nowhere. With the keyboard up the touch itself counts instead.
+      node.addEventListener('touchend', (event) => {
+        if (!view.element.contains(document.activeElement)) return;
+        event.preventDefault();
+        const [touch] = event.changedTouches;
+        if (document.elementFromPoint(touch.clientX, touch.clientY) === node) action();
+      }, { passive: false });
+      return node;
+    };
     this.cutButton = button('Cut', () => this.cut());
     this.copyButton = button('Copy', () => this.copy());
     this.bar = h('div', { class: 'pick-bar', role: 'toolbar', 'aria-label': 'Marked text', hidden: true }, this.cutButton, this.copyButton, button('Paste', () => this.paste()));

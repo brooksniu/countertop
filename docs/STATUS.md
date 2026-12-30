@@ -15,6 +15,9 @@
 - When a folder inside a project becomes a project of its own, sessions started there keep the memory of the project around
   it. New sessions there start without it, as nothing copies it, unlike Move to another project.
 
+- In a new Claude Code session on a phone, each time the keyboard goes down leaves a copy of the start picture above. Claude
+  Code prints it again whenever the terminal gets taller. Not telling it about the keyboard would avoid that.
+
 - A process that ends the user's service manager ends every session (`docs/testing.md`). The
   sessions can be resumed, but what they were running is lost.
 

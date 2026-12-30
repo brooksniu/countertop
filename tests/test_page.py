@@ -1107,6 +1107,53 @@ async def test_pasting_without_a_keyboard(finger):
     await page.wait_for_selector("text=There is no text to paste")
 
 
+# A tap on an iPhone, as a user saw it: the keyboard goes away first, and only then comes the click,
+# to whatever is under the finger by then. Neither happens when the page takes the touch for itself.
+TAP = """(node) => {
+  const { x, y, width, height } = node.getBoundingClientRect();
+  const at = [x + width / 2, y + height / 2], on = document.elementFromPoint(...at);
+  const touch = new Touch({ identifier: 1, target: on, clientX: at[0], clientY: at[1] });
+  const all = { bubbles: true, cancelable: true };
+  const send = (type, touches) => on.dispatchEvent(
+    new TouchEvent(type, { ...all, touches, targetTouches: touches, changedTouches: [touch] }));
+  on.dispatchEvent(new PointerEvent('pointerdown', { ...all, pointerType: 'touch' }));
+  send('touchstart', [touch]);
+  if (!send('touchend', [])) return;
+  document.activeElement.blur();
+  if (document.elementFromPoint(...at) === on) on.click();
+}"""
+
+
+async def test_pasting_with_the_keyboard_up(finger):
+    page, bar = finger.page, finger.page.locator(".pick-bar")
+    await page.evaluate("navigator.clipboard.writeText('from elsewhere')")
+    await finger.write("\x1b[?2004h\x1b[?1004h")  # Claude Code wants to know about the focus
+    typing = "document.activeElement === terminals.at(-1).textarea"
+    for up in (True, False):
+        await page.evaluate(f"terminals.at(-1).{'focus' if up else 'blur'}()")
+        await page.wait_for_timeout(100)
+        finger.sent.clear()
+        await finger.hold(5, 12)
+        assert await bar.inner_text() == "Paste"
+        await bar.locator("text=Paste").evaluate(TAP)
+        await page.wait_for_timeout(200)
+        assert b"".join(finger.sent) == b"\x1b[200~from elsewhere\x1b[201~"
+        assert await page.evaluate(typing) == up  # the keyboard stays as it was
+        assert not await bar.is_visible()
+    # The other two buttons as well. A finger that leaves one before it lifts does nothing.
+    await finger.write("\x1b[2J\x1b[Hsee /home/me/a-file.txt")
+    await page.evaluate("terminals.at(-1).focus()")
+    await finger.hold(8, 0)
+    box = await bar.locator("text=Copy").bounding_box()
+    await page.evaluate(GLASS, ["start", [box["x"] + 9, box["y"] + 9]])
+    await page.evaluate(GLASS, ["end", [200, 700]])
+    assert await page.evaluate("navigator.clipboard.readText()") == "from elsewhere"
+    await bar.locator("text=Copy").evaluate(TAP)
+    await until(lambda: page.evaluate("navigator.clipboard.readText().then((t) => t[0] === '/')"))
+    assert await page.evaluate("navigator.clipboard.readText()") == "/home/me/a-file.txt"
+    assert await page.evaluate(typing)
+
+
 async def test_marking_in_a_full_screen_program_and_past_the_edge(dashboard, finger):
     page = finger.page
     await finger.write("".join(f"line-{n}\r\n" for n in range(200)))
@@ -1271,6 +1318,13 @@ async def test_a_marked_part_of_the_prompt_can_be_cut(box):
     await cut.tap()
     await page.evaluate("terminals.at(-1).input('3')")
     await reply("one  3 four")
+    # On an iPhone with the keyboard up, which stays.
+    await page.evaluate("terminals.at(-1).focus()")
+    col, row = await find(page, "four")
+    await box.hold(col, row)
+    await cut.evaluate(TAP)
+    await reply("one  3 ")
+    assert await page.evaluate("document.activeElement === terminals.at(-1).textarea")
 
 
 @pytest.mark.parametrize("left", [0, 40, 400])

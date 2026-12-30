@@ -203,6 +203,11 @@ Measured on 2026-12-29 with a PNG, a JPEG, a PDF, a text file and a log of 43 MB
   is dim is a suggestion. Left in an empty prompt of Claude Code would open its background sessions.
 - **An iPhone repeats its delete key only while the text field has something to delete.** The one of xterm.js is always
   empty, so it is filled, and what goes from it is deleted in the terminal (`holdDelete`). Confirmed on an iPhone.
+- **An iPhone puts its keyboard away before it clicks a button**, also when `pointerdown` was prevented. Claude Code is told
+  that the focus is gone, and the terminal gets another size. Either one closed the Paste bar, so the click went nowhere.
+  With the keyboard up the bar therefore uses the touch itself (`Picker`). Playwright's WebKit for Linux does not do this.
+- **Claude Code prints its start picture again whenever the terminal gets taller**, also when only the height changed
+  (2.1.358). If a phone's keyboard left fewer lines than that picture has, the older one stays above as a copy.
 - **A phone can be as wide as a small window**: on its side, unfolded, or with the browser's "Desktop site" on. The page
   therefore also looks at whether the main pointer is a finger. `util.js` decides, and the style sheet follows its class.
 - **Text is never typed over a half-written message.** The server counts characters typed but not sent, and
