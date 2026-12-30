@@ -29,6 +29,8 @@ For more than a small change, work in a `git worktree` and start the copy's `ser
   (`COUNTERTOP_PROJECTS=` the folder around it).
 - A connection or CLI that is made slow for a test must keep its messages in order. Two `setTimeout` calls that are due in
   the same millisecond can swap, which looked like lost text three times. `LAG` in `test_page.py` does it right.
+- With a simulated pixel ratio (`device_scale_factor`), a terminal is drawn too large and cut off, as WebGL sees the real one.
+  With a real ratio it is right. For pictures, switch WebGL off.
 - Chromium hides small movements of a simulated finger. Safari tells of every one, so use `GLASS` in `test_page.py` for that.
   Nothing here can show what a real iPhone does. That needs a real one.
 

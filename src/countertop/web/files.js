@@ -182,6 +182,8 @@ export function addFiles(target, files) {
   }
 }
 
+export const formHasFiles = () => listOf(FORM).length > 0;
+
 // What a new session starts with.
 export function formFiles() {
   const files = listOf(FORM);

@@ -1,16 +1,81 @@
-# Countertop
+<p align="center"><img src="src/countertop/web/icon.svg" alt="" width="72"></p>
+<h1 align="center">Countertop</h1>
 
-One web page for every Claude Code, Codex and Antigravity session on this machine, grouped by project.
+<p align="center">
+  <b>Every Claude Code, Codex and Antigravity session on one page.</b><br>
+  Light, on your own machine, and in the CLIs' own terminals.
+</p>
 
-It is only a dashboard. It runs the CLIs that you have already, signed in as you, in real terminals on your own machine.
-There is no server in between and no account to make.
+<p align="center">
+  <img src="https://img.shields.io/badge/licence-MIT-338ced?style=flat" alt="Licence: MIT">
+  <img src="https://img.shields.io/badge/runs%20on-Linux-00a888?style=flat" alt="Runs on Linux">
+  <img src="https://img.shields.io/badge/Python-3.12+-e76624?style=flat" alt="Python 3.12 or newer">
+</p>
 
-- Start, watch and resume sessions in the CLI's own terminal, from a computer or a phone.
-- Paste a screenshot, or add files, from the computer or the phone.
-- Use a quick session for anything that belongs to no project.
-- Ask one agent to use another: "use Astra 6.3 to review this". The called session shows up in the list like any other.
-- Sessions that reach 80% of their context update the project's docs and continue in a fresh session.
-- See what is left of each plan, and tokens per day.
+<p align="center">
+  <img src="docs/pictures/overview.webp" alt="The dashboard on a computer, with sessions of three CLIs grouped by project and two of them side by side, and the same session on a phone in front" width="100%">
+</p>
+
+## Sessions that do not run out of context
+
+When a session has used 80% of its context window, it hands its work over to a fresh one, by itself. It writes what matters
+into your project's own docs, writes a prompt for its successor, and the successor goes on in the same place, with the same
+model and settings. So a piece of work can go on for as long as it needs to.
+
+Nothing is squeezed into a summary that you never see. What was handed over is in files that you can read, correct and keep
+in Git.
+
+<p align="center">
+  <img src="docs/pictures/handoff.webp" alt="A session reaches 80% of its context, updates the project's docs, and a fresh session takes over in the same tab and goes on" width="100%">
+</p>
+
+- It is asked in the middle of its turn, so that a long one does not fill up the window. Nothing is interrupted.
+- Its own subagents finish first, and their results go along.
+- You choose the point and the wording, and can switch it off for a session.
+
+## All sessions in one place
+
+One list for all three CLIs, by project. It also has the sessions that you started somewhere else.
+
+<p align="center">
+  <img src="docs/pictures/manage.webp" alt="Archiving a session, finding it again in the archive, reading and resuming it, and deleting another one for good" width="100%">
+</p>
+
+- **Archive** what is done. You can still read it, and resume it where it stopped.
+- **Resume** any session, also one that never ran here.
+- **Delete** really deletes. The conversation is removed from the CLI's own history too, not only from this page. Only what
+  you typed stays in Claude Code's separate list of earlier prompts.
+- **Move** a Claude Code session to another project, with everything said in it.
+
+## Only a dashboard
+
+It runs the CLIs that you have already, signed in as you. There is no account to make and no service in between.
+
+| | |
+| --- | --- |
+| What runs | Two small Python processes, together about 250 MB with six sessions open. The CLIs need what they always need. |
+| What it needs | Two Python packages, aiohttp and PyJWT, and what those need. No database server, no Docker, no Node, no build step. |
+| How big it is | About 9,000 lines of Python, JavaScript and CSS, which you can read. |
+| What it changes | Nothing in the CLIs' own settings. Everything is passed along when a session starts. |
+
+## Agents that ask each other
+
+Say "use Astra to review this", and Claude Code starts a session in Codex, reads the answer and goes on. The called session
+is an ordinary one: you can watch it, answer it or take it over.
+
+<p align="center">
+  <img src="docs/pictures/calls.webp" alt="Claude Code asked Codex for a review. Both sessions are open side by side, and the called one is listed below its caller" width="100%">
+</p>
+
+## And also
+
+- **From anywhere.** Open the same session on your computer, your phone and in an ordinary terminal, and type in any of them.
+- **Files.** Paste a screenshot, or drop files up to 1 GB, from the computer or the phone.
+- **Voice.** The CLIs' own dictation and Codex's spoken conversations, with the microphone of the device you are on.
+- **Usage.** What is left of each plan, and tokens per day.
+- **Quick sessions** for anything that belongs to no project.
+
+The pictures show the real page with made-up projects and sessions.
 
 ## Before you install it
 
@@ -53,13 +118,8 @@ For services to start at boot without signing in, run `loginctl enable-linger` o
 
 ### Where your projects are
 
-Every folder in `~/projects` is a project. To use another folder, run `systemctl --user edit countertop`, add these
-lines, and restart that service:
-
-```ini
-[Service]
-Environment=COUNTERTOP_PROJECTS=%h/code
-```
+Every folder in the projects folder is a project. To begin with, that is the folder you cloned this into, or `~/projects`
+if you cloned it right into your home folder. Choose another one under Settings.
 
 ### Remove it
 

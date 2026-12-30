@@ -13,6 +13,7 @@ from yarl import URL
 
 from countertop import server
 from countertop.clis import Past
+from countertop.config import around
 
 TEAM, AUDIENCE = "team.cloudflareaccess.com", "a" * 64
 PUBLIC = {"Host": "agents.example.com", "Cf-Ray": "1"}
@@ -498,3 +499,24 @@ async def test_settings_are_checked(dashboard):
         assert (await put("/api/settings", json=body)).status == 400
     saved = await (await put("/api/settings", json={"handoff_percent": 70})).json()
     assert saved["settings"]["handoff_percent"] == 70
+
+
+def test_the_usual_projects_folder_is_the_one_around_the_program(tmp_path, monkeypatch):
+    monkeypatch.setattr("countertop.config.Path.home", lambda: tmp_path / "home")
+    program = tmp_path / "home/code/dashboard"
+    program.mkdir(parents=True)
+    (program / "pyproject.toml").touch()
+    assert around(program) == tmp_path / "home/code"
+    (tmp_path / "home/pyproject.toml").touch()
+    at_home = tmp_path / "home/dashboard"
+    at_home.mkdir()
+    (at_home / "pyproject.toml").touch()
+    fallback = tmp_path / "home/projects"
+    assert around(at_home) == fallback  # or Downloads would be a project
+    assert around(tmp_path / "site-packages") == fallback  # it was not cloned
+    (tmp_path / "home/code/.git").mkdir()
+    assert around(program) == fallback  # a repository is a project
+    (tmp_path / "home/code/.git").rmdir()
+    (tmp_path / "home/code").chmod(0o500)
+    assert around(program) == fallback  # nothing can be made there
+    (tmp_path / "home/code").chmod(0o700)

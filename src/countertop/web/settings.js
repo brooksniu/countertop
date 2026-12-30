@@ -7,6 +7,8 @@ export function drawSettings(page, { settings, defaults }, { onSaved, onFont, on
   const field = (label, node, hint) => h('div', { class: 'field' }, h('label', { for: node.id }, label), node, hint && h('p', { class: 'hint' }, hint));
   const check = (label, node) => h('label', { class: 'check', for: node.id }, node, h('span', {}, label));
 
+  let folderNow = settings.projects_folder || defaults.projects_folder;
+  const folder = input('projects_folder', { value: folderNow, placeholder: defaults.projects_folder, autocapitalize: 'none', spellcheck: 'false' });
   const percent = input('handoff_percent', { type: 'number', min: 10, max: 95, step: 1, inputmode: 'numeric' });
   const auto = h('input', { id: 'set-auto', type: 'checkbox', checked: settings.auto_handoff });
   const prompt = h('textarea', { id: 'set-prompt', rows: 12, value: settings.handoff_prompt });
@@ -35,14 +37,19 @@ export function drawSettings(page, { settings, defaults }, { onSaved, onFont, on
       error.textContent = '';
       try {
         const answer = await api('PUT', '/api/settings', {
+          // Only when it was changed here. It may have been changed on another device meanwhile.
+          ...(folder.value.trim() !== folderNow && { projects_folder: folder.value }),
           handoff_percent: Number(percent.value), auto_handoff: auto.checked, handoff_prompt: prompt.value,
           max_called_sessions: Number(calls.value), public_hostname: hostname.value,
           access_team_domain: team.value, access_audience: audience.value,
         });
         onSaved(answer.settings);
+        folder.value = folderNow = answer.settings.projects_folder || defaults.projects_folder;
         toast('Settings saved.');
       } catch (problem) { error.textContent = problem.message; }
     } },
+    h('fieldset', { class: 'group' }, h('h3', {}, 'Projects'),
+      field('Projects folder', folder, `Every folder in it is a project, and quick sessions run in it. Leave it empty for the usual one, ${defaults.projects_folder}. Changing it moves and deletes nothing. A project elsewhere stays on the list as long as it has a session that was started or resumed here and is not archived.`)),
     h('fieldset', { class: 'group' }, h('h3', {}, 'Handoffs'),
       field('Hand off at this much of the context window, in percent', percent, 'The session is asked during its turn. It finishes the step it is on, and its own subagents, first.'),
       check('Hand off automatically in new sessions', auto),

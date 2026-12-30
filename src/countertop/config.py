@@ -8,10 +8,27 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
+
+def around(program: Path) -> Path:
+    """The folder that this was put in, as other projects are likely to be there too. In a home
+    folder everything else is there as well, so that is not taken, and a repository is a project."""
+    placed = (program / "pyproject.toml").is_file()
+    shared = program.parent in (Path.home().resolve(), Path("/"))
+    if (program.parent / ".git").exists():
+        shared = True
+    if placed and not shared and os.access(program.parent, os.W_OK):
+        return program.parent
+    return Path.home() / "projects"
+
+
 PORT = int(os.environ.get("COUNTERTOP_PORT", "7420"))
 MICROPHONE_PORT = PORT + 10
 STATE_DIR = Path(os.environ.get("COUNTERTOP_HOME", Path.home() / ".local/share/countertop"))
-PROJECTS_ROOT = Path(os.environ.get("COUNTERTOP_PROJECTS", Path.home() / "projects"))
+PROJECTS_ROOT = Path(
+    os.environ.get("COUNTERTOP_PROJECTS") or around(Path(__file__).resolve().parents[2])
+)
+# What it always was before it could be chosen.
+EARLIER_ROOT = Path(os.environ.get("COUNTERTOP_PROJECTS") or Path.home() / "projects")
 HOST_SOCKET = STATE_DIR / "host.sock"
 WEB_DIR = Path(__file__).parent / "web"
 
@@ -25,6 +42,7 @@ This session is close to its context limit, so the work moves to a fresh session
 Then call the dashboard MCP tool `complete_handoff` with that resume prompt. Do not start any other work."""
 
 DEFAULT_SETTINGS: dict[str, Any] = {
+    "projects_folder": "",  # nothing is the usual one, PROJECTS_ROOT
     "handoff_percent": 80,
     "auto_handoff": True,
     "handoff_prompt": HANDOFF_PROMPT,
@@ -47,6 +65,9 @@ class Store:
             " (kind text, id text, body text not null, primary key (kind, id))"
         )
         os.chmod(path, 0o600)
+
+    def empty(self) -> bool:
+        return self.db.execute("select 1 from docs limit 1").fetchone() is None
 
     def all(self, kind: str) -> dict[str, dict]:
         rows = self.db.execute("select id, body from docs where kind = ?", (kind,))

@@ -12,6 +12,10 @@ _Avoid_: Provider, backend, harness
 A folder registered with the dashboard. A session belongs to the project whose folder contains its working directory.
 _Avoid_: Workspace, repo
 
+**Projects folder**:
+The folder that holds the projects. Every folder in it is one, and quick sessions run in the projects folder itself. It can be chosen in the settings.
+_Avoid_: Root, workspace
+
 **Group**:
 A folder that holds Git repositories and is not one itself. It is a heading in the list, with every folder in it as a project, and not a project itself.
 _Avoid_: Parent project, category

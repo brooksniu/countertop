@@ -12,8 +12,8 @@
 - `/new` typed in Codex just as a handoff is due can send the handoff message into the new, empty conversation. Codex
   notes the new conversation only with its first prompt, so the dashboard cannot tell yet.
 
-- When a folder inside a project becomes a project of its own, sessions started there go along, but what Claude remembered
-  stays in the memory folder of the project around it. Nothing copies it, unlike Move to another project.
+- When a folder inside a project becomes a project of its own, sessions started there keep the memory of the project around
+  it. New sessions there start without it, as nothing copies it, unlike Move to another project.
 
 - A process that ends the user's service manager ends every session (`docs/testing.md`). The
   sessions can be resumed, but what they were running is lost.

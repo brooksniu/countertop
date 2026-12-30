@@ -34,7 +34,7 @@ from .clis import (
 from .config import MICROPHONE_PORT, PORT, STATE_DIR, Store
 from .files import Upload, Uploads
 from .hostlink import HostError, HostLink
-from .projects import Projects
+from .projects import MEMORY, Projects
 
 log = logging.getLogger("countertop.sessions")
 
@@ -113,6 +113,9 @@ class Session:
     hidden: bool = False  # another entry has taken its place
     archived: float = 0  # when it was put away, or 0
     prompted: bool = False  # started with a prompt, so its first turn begins by itself
+    # The project it was started in or moved to, or nothing for a quick session. `project` is where
+    # it is listed, which follows from this and changes with the list.
+    home: str | None = None
 
     @property
     def running(self) -> bool:
@@ -173,6 +176,9 @@ class Sessions:
         self.folders: list[
             tuple[str, bool]
         ] = []  # the projects at the last look, and which are groups
+        projects.in_use = self.in_use
+        self.give_homes()
+        self.sort_again()  # the projects folder can be another one since the last time
         self.uploads = Uploads(state_dir / "uploads", store)
         self.pids: dict[str, int] = {}
         self.behind: dict[str, dict] = {}  # processes of a session that went on without a terminal
@@ -272,6 +278,7 @@ class Sessions:
         if len(prompt.encode()) > MAX_PROMPT:
             raise SessionError("That prompt is too long to start a session with.")
         paths = self.uploads.gather(uploads or [])
+        extra.setdefault("home", self.home_in(project))
         now = time.time()
         session = Session(
             id=uuid.uuid4().hex[:12],
@@ -348,10 +355,9 @@ class Sessions:
     ) -> None:
         cli = self.clis[session.cli]
         bundle = self.state_dir / "sessions" / session.id
-        project = self.projects.get(session.project) or {}
         memory = None
-        if session.cli == "claude" and project.get("memory"):
-            memory = Path(session.project) / ".agent-memory/claude"
+        if session.cli == "claude" and session.home and self.projects.memory_here(session.home):
+            memory = self.projects.memory_folder(session.home, session.cwd)
         spec = Spec(
             cwd=session.cwd,
             model=session.model,
@@ -437,6 +443,7 @@ class Sessions:
             created=now,
             updated=now,
             native_id=native_id,
+            home=self.home_in(project),
             title=self.store.get("title", f"{cli}:{native_id}", past.title),
             renamed=self.store.get("title", f"{cli}:{native_id}") is not None,
             status="ended",
@@ -517,6 +524,8 @@ class Sessions:
             return
         session.archived = time.time() if archived else 0
         self.save(session)
+        if session.home and self.projects.apart(session.home):  # it may be why that is listed
+            self.publish({"type": "refresh"})
         await self.tell_cli(session.cli, session.native_id, archived)
 
     async def tell_cli(self, cli: str, native_id: str | None, archived: bool) -> None:
@@ -915,18 +924,78 @@ class Sessions:
         session.cwd = cwd
         try:
             session.project = self.projects.owner(cwd) or self.projects.add(cwd)
+            session.home = self.home_in(session.project)
         except ValueError as error:
             log.info("%s is now in %s, which is not a project: %s", session.id, cwd, error)
 
     def sort_again(self) -> None:
-        """After the projects changed, a session belongs to the deepest one around its folder. One
-        whose folder is gone is left alone, as that can come back."""
+        """List every session where it belongs, after the projects changed."""
         known = self.projects.paths()
         for session in self.items.values():
-            owner = self.projects.owner(session.cwd, known)
-            if owner not in (None, session.project) and os.path.isdir(session.cwd):
-                session.project = owner
-                self.save(session)
+            place = self.place(session, known)
+            if place != session.project:
+                session.project = place
+                self.store.put("session", session.id, asdict(session))
+
+    def place(self, session: Session, known: set[str]) -> str:
+        """The deepest project around its folder. Its own one can be missing on the list only
+        because it is elsewhere and has no other session, and then it still belongs there."""
+        if not session.home:
+            return str(self.projects.root)
+        if not os.path.isdir(session.cwd):
+            return session.project  # left alone, as it can come back
+        owner = self.projects.owner(session.cwd, known)
+        inside = owner and Path(owner).is_relative_to(session.home)
+        return (
+            owner if owner and (inside or not self.projects.apart(session.home)) else session.home
+        )
+
+    def home_in(self, project: str) -> str:
+        return "" if project == str(self.projects.root) else project
+
+    def give_homes(self) -> None:
+        """Once, to the sessions from before the projects folder could be another one."""
+        homeless = [session for session in self.items.values() if session.home is None]
+        known = self.projects.paths() if homeless else set()
+        for session in homeless:
+            session.home = self.home_in(session.project)
+            nowhere = self.projects.owner(session.project, known) is None
+            if nowhere and os.path.isdir(session.project) and not session.running:
+                # Its project was taken off the list, and would be back with it.
+                session.archived = session.archived or time.time()
+            self.store.put("session", session.id, asdict(session))
+        if homeless:
+            self.keep_memories()
+
+    def keep_memories(self) -> None:
+        """Settle where Claude Code keeps its memory, while that is known: for every session, and
+        where there is something to remember without one."""
+        homes = {s.home for s in self.items.values() if s.cli == "claude" and s.home}
+        projects = [item["path"] for item in self.projects.list() if not item.get("root")]
+        for home in homes.union(p for p in projects if os.path.isdir(f"{p}/{MEMORY}")):
+            self.projects.memory_here(home)
+
+    def in_use(self) -> set[str]:
+        """The projects that have a session on the list."""
+        return {s.home for s in self.items.values() if s.home and self.is_listed(s)}
+
+    @staticmethod
+    def is_listed(session: Session) -> bool:
+        return not session.hidden and (session.running or not session.archived)
+
+    def projects_folder_changed(self) -> None:
+        self.keep_memories()
+        self.projects.use()
+        self.sort_again()
+
+    def take_off(self, path: str) -> None:
+        """Take a project off the list. One elsewhere stays as long as it has sessions there."""
+        if self.projects.apart(path) and path in self.in_use():
+            # They can be listed under a folder in it, so say which ones.
+            mine = [s.title for s in self.items.values() if s.home == path and self.is_listed(s)]
+            raise ValueError(f"Archive its sessions first: {', '.join(mine)}.")
+        self.projects.remove(path)
+        self.sort_again()
 
     async def move(self, key: str, project: str, memories: bool) -> Session:
         """Take a session to another project, with everything said in it."""
@@ -944,12 +1013,12 @@ class Sessions:
             raise SessionError("The session is busy. Move it when its turn has ended.")
         if self.typed.get(key):
             raise SessionError("There is unsent text in this session. Send or clear it first.")
-        source = self.projects.get(session.project) if memories else None
+        source = self.projects.memory_folder(session.home, session.cwd) if memories else None
         await self.send_prompt(session, f"/cd {project}")
         self.background(self.finish_move(session, source, target))
         return session
 
-    async def finish_move(self, session: Session, source: dict | None, target: dict) -> None:
+    async def finish_move(self, session: Session, source: Path | None, target: dict) -> None:
         """Claude Code may first ask whether the new folder is trusted, which takes its time."""
         loop = asyncio.get_running_loop()
         begun = settled = loop.time()
@@ -961,7 +1030,8 @@ class Sessions:
                 return
             await asyncio.sleep(0.1)
         if source:
-            await asyncio.to_thread(self.projects.copy_memories, source, target)
+            folder = self.projects.memory_folder(session.home, session.cwd)
+            await asyncio.to_thread(self.projects.copy_memories, source, folder)
         # Which folder Claude Code keeps its memory in is settled when it starts.
         try:
             await self.stop_and_wait(session)
@@ -1183,6 +1253,7 @@ class Sessions:
         try:
             session = await self.start(
                 project=caller.project,
+                home=caller.home,
                 cwd=caller.cwd,
                 cli=cli,
                 model=model,
@@ -1346,7 +1417,7 @@ class Sessions:
         call = self.calls.get(session.call or "")
         if call and call.answer is None:
             parts.append(CALLED)
-        if (self.projects.get(session.project) or {}).get("root"):
+        if not session.home:
             parts.append(NO_DOCS)
         await self.ask(session, "asked", "\n\n".join(parts))
 
@@ -1414,6 +1485,7 @@ class Sessions:
         try:
             successor = await self.start(
                 project=session.project,
+                home=session.home,
                 cwd=session.cwd,
                 cli=session.cli,
                 model=session.model,

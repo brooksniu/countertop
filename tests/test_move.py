@@ -17,7 +17,7 @@ async def until(check, seconds=10):
 async def test_a_session_moves_with_its_memories(dashboard, tmp_path, monkeypatch):
     monkeypatch.setattr(projects, "CLAUDE_DIR", tmp_path / "claude")
     root, sessions = dashboard.projects.root, dashboard.sessions
-    old = dashboard.projects.memory_folder(dashboard.projects.get(str(root)))
+    old = dashboard.projects.memory_folder("", str(root))
     old.mkdir(parents=True)
     (old / "likes.md").write_text("tea")
     (old / "both.md").write_text("from the old place")
@@ -29,7 +29,7 @@ async def test_a_session_moves_with_its_memories(dashboard, tmp_path, monkeypatc
 
     session = await sessions.start(project=str(root), cli="claude", prompt="hi there")
     await until(lambda: session.reply and session.status == "idle")
-    names = await dashboard.client.get("/api/memories", params={"project": str(root)})
+    names = await dashboard.client.get("/api/memories", params={"session": session.id})
     assert (await names.json())["notes"] == ["both.md", "likes.md"]
     where, native_id = f"/api/sessions/{session.id}/move", session.native_id
     body = {"project": dashboard.shop, "memories": True}

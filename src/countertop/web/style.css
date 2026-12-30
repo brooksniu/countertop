@@ -208,6 +208,7 @@ textarea { resize: vertical; min-height: 92px; }
 .pick-handle.last { margin-left: -2px; }
 .pick-handle.last::after { left: 2px; border-radius: 0 50% 50% 50%; }
 .screen.foreign .xterm { width: max-content; height: max-content; }
+.screen .xterm .xterm-viewport { background: none; } /* it is black, also below the last line */
 .screen .xterm-viewport { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .notice { display: flex; align-items: center; gap: 12px; padding: 8px 14px; background: var(--raised); border-top: 1px solid var(--line); }
 .notice p { flex: 1; min-width: 0; }

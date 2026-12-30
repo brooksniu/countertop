@@ -4,12 +4,15 @@ What was agreed. Terms are defined in `GLOSSARY.md`.
 
 ## Projects and sessions
 
-- The list shows what is on disk. Every folder in `~/projects` is a project, and one that is made, moved or deleted there without the dashboard is followed within seconds.
+- The list shows what is on disk. Every folder in the projects folder is a project, and one that is made, moved or deleted there without the dashboard is followed within seconds.
+- The projects folder is the one the dashboard itself was put in, or `~/projects` when that is the home folder. Another one can be chosen in the settings. Nothing is moved or deleted then. A project outside it is on the list as long as it has a session that was started or resumed in the dashboard and is not archived, and quick sessions stay quick sessions. Going back leaves everything as it was. The same holds when the usual folder is another one after a restart, because the dashboard was moved. A Git repository cannot be the projects folder, as it is a project.
 - A folder without Git that holds Git repositories, or a project chosen further down, is a group: a heading in the list, with every folder in it as a project under it, at any depth. Nothing about that is saved, so it is a project again when it holds none any more. Its button starts a new project in there. It shows while the mouse is over the heading, and always on a touch screen. New session does not offer it, and sessions it already had stay under the heading. New project says so before a folder becomes one.
 - A Git repository is always one project. Of the folders inside it, only those chosen in New project are listed under it.
 - Sessions that were started in a folder follow it when it becomes a project. When the folder is gone, they are listed with what was around it.
-- New project shows the folders from `~/projects` on. The project is a new folder in the one that is open, or that folder itself. The name can include a folder in between, as in `folder/my-app`. Nothing outside `~/projects` can be chosen. A folder elsewhere joins the list only when a session is started there in a terminal, or goes there with `/cd`. Only such a folder, or one chosen inside a repository, can be removed from it, as neither is listed by itself.
-- Quick sessions are for anything that belongs to no project. They run in `~/projects` itself, have a permanent place at the bottom of the sidebar, which opens when there are any, and are ordinary sessions otherwise. As they have no docs, a handoff puts everything into the resume prompt. One can be moved to a project later (Claude Code only).
+- A session belongs for good to the project it was started in or moved to, or to none if it is a quick session. Where it is listed is worked out from that each time, and its memory stays with the project it belongs to.
+- A prompt that is being written stays with its project, also when that leaves the list.
+- New project shows the folders from the projects folder on. The project is a new folder in the one that is open, or that folder itself. The name can include a folder in between, as in `folder/my-app`. Nothing outside it can be chosen. A folder elsewhere joins the list only when a session is started there in a terminal, or goes there with `/cd`. Only such a folder, or one chosen inside a repository, can be removed from it, as neither is listed by itself.
+- Quick sessions are for anything that belongs to no project. They run in the projects folder itself, have a permanent place at the bottom of the sidebar, which opens when there are any, and are ordinary sessions otherwise. As they have no docs, a handoff puts everything into the resume prompt. One can be moved to a project later (Claude Code only).
 - A session started deeper inside a project folder is listed under that project.
 - A session can be shown on several screens at once, in browsers and in ordinary terminals, and used from each. With the shell lines installed, `claude`, `codex` and `agy` typed in a terminal start a shared session. What was typed is passed on unchanged, and anything that is not a plain session runs as if the dashboard did not exist.
 - The screen used last decides the size. Typing, pressing, scrolling and coming back to its window count as use. A terminal that is too small for it shows a note until it is used again.
@@ -43,7 +46,7 @@ What was agreed. Terms are defined in `GLOSSARY.md`.
 
 ## Memory
 
-- Claude Code's project memory is stored in `.agent-memory/claude/` in the project and tracked in Git. This is on for everything in `~/projects` and off for folders elsewhere.
+- Claude Code's project memory is stored in `.agent-memory/claude/` in the project and tracked in Git. This is on for everything in the projects folder and off for folders elsewhere. It is settled when Claude Code first runs in a folder, so it does not depend on the projects folder later.
 - This is the default and has no switch in the menu. Only folders elsewhere start without it and offer it.
 - Codex has one memory store for everything, in its own folder, and it is off by default. Antigravity's program describes a global and a per-project memory, but on 2026-12-28 its agent had no memory tool. Neither can be kept in the project, so shared knowledge belongs in `AGENTS.md` and the project's docs, which all three CLIs read.
 

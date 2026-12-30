@@ -17,7 +17,17 @@ from aiohttp import WSMsgType, web
 from .access import Access
 from .arguments import UUID
 from .clis import CLIS, Model
-from .config import DEFAULT_SETTINGS, HOST_SOCKET, MICROPHONE_PORT, PORT, STATE_DIR, WEB_DIR, Store
+from .config import (
+    DEFAULT_SETTINGS,
+    EARLIER_ROOT,
+    HOST_SOCKET,
+    MICROPHONE_PORT,
+    PORT,
+    PROJECTS_ROOT,
+    STATE_DIR,
+    WEB_DIR,
+    Store,
+)
 from .files import Upload, WrongPlace
 from .hostlink import HostError, HostLink
 from .mcp import Mcp
@@ -86,7 +96,8 @@ class Dashboard:
         self.microphone_port = microphone_port
         self.store = Store(state_dir / "dashboard.db")
         self.link = HostLink(socket)
-        self.projects = Projects(self.store, *([projects_root] if projects_root else []))
+        places = (projects_root,) if projects_root else (PROJECTS_ROOT, EARLIER_ROOT)
+        self.projects = Projects(self.store, *places)
         self.sessions = Sessions(
             self.store, self.link, self.projects, clis=clis, port=port, state_dir=state_dir
         )
@@ -319,10 +330,9 @@ class Dashboard:
         return web.json_response(self.sessions.view(session))
 
     async def memories(self, request: web.Request) -> web.Response:
-        project = self.projects.get(request.query["project"])
-        if project is None:
-            raise ValueError("That project is not on the list.")
-        return web.json_response({"notes": self.projects.memories(project)})
+        session = self.sessions.get(request.query["session"])
+        folder = self.projects.memory_folder(session.home, session.cwd)
+        return web.json_response({"notes": self.projects.memories(folder)})
 
     async def edit_past(self, request: web.Request) -> web.Response:
         """A session the dashboard did not start, so it is named by its CLI and id."""
@@ -380,8 +390,7 @@ class Dashboard:
         if self.projects.get(body["path"]) is None:
             raise ValueError("That project is not on the list.")
         if body.get("remove"):
-            self.projects.remove(body["path"])
-            self.sessions.sort_again()
+            self.sessions.take_off(body["path"])
         elif "memory" in body:
             self.projects.update(body["path"], memory=bool(body["memory"]))
         self.publish({"type": "refresh"})
@@ -471,7 +480,10 @@ class Dashboard:
         return web.json_response(await self.usage.refresh(force="force" in request.query))
 
     async def get_settings(self, request: web.Request) -> web.Response:
-        return web.json_response({"settings": self.store.settings(), "defaults": DEFAULT_SETTINGS})
+        usual = {"projects_folder": str(self.projects.usual)}
+        return web.json_response(
+            {"settings": self.store.settings(), "defaults": DEFAULT_SETTINGS | usual}
+        )
 
     async def put_settings(self, request: web.Request) -> web.Response:
         body = await request.json()
@@ -490,10 +502,16 @@ class Dashboard:
                     "The handoff prompt must tell the agent to call complete_handoff,"
                     " or the dashboard never receives the resume prompt."
                 )
+            if name == "projects_folder":
+                same = value == str(self.projects.root)  # also when its disk is away
+                value = current.get(name, "") if same else self.projects.checked(value)
             if name in ("public_hostname", "access_team_domain"):
                 value = value.removeprefix("https://").rstrip("/").lower()
             current[name] = value
+        folder = self.store.settings()["projects_folder"]
         self.store.put("settings", "global", current)
+        if folder != self.store.settings()["projects_folder"]:
+            self.sessions.projects_folder_changed()
         self.publish({"type": "refresh"})
         return await self.get_settings(request)
 

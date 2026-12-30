@@ -1,6 +1,6 @@
 // The page: project list, tabs and panes, and the forms.
 import { drawArchive, transcript } from './archive.js';
-import { FORM, clearForm, formFiles, moveFiles, pick, takeFiles, uploadBox } from './files.js';
+import { FORM, clearForm, formFiles, formHasFiles, moveFiles, pick, takeFiles, uploadBox } from './files.js';
 import { icon } from './icons.js';
 import { drawSettings } from './settings.js';
 import { onShortcut, shortcutName } from './shortcut.js';
@@ -24,6 +24,7 @@ const foldedTabs = new Set(); // projects on screen whose tabs were folded by ha
 const HUES = 8; // the outline colours in the style sheet
 let hues = remember.get('hues', {}); // project -> which of them it has, for good
 let startProject = null;
+let startQuick = false; // whether that was chosen as Quick sessions
 let ready = false;
 
 const externalId = (item) => `ext:${item.cli}:${item.native_id}`;
@@ -100,6 +101,8 @@ async function showUsage(force = false) {
 }
 
 async function showSettings() {
+  // Not the page from last time, as what is typed there would be gone once the answer is here.
+  $('#view-settings').replaceChildren(h('h2', {}, 'Settings'));
   try {
     const answer = await api('GET', '/api/settings');
     settings = answer.settings;
@@ -200,7 +203,7 @@ const archiveItem = (item) => (isArchived(item) ? menuItem('Restore from the arc
 // Where a session is listed. When its project's folder is gone, that is whatever was around it.
 function homeOf(item) {
   if (state.projects.some((project) => project.path === item.project)) return item.project;
-  return around(item.project)?.path;
+  return (around(item.project) || state.projects.find((project) => project.root))?.path;
 }
 
 // The deepest project or group that a folder is in.
@@ -306,7 +309,7 @@ const menuItem = (label, action, kind) => h('button', { type: 'button', class: k
 function projectMenu(event, project) {
   menuAt(event.currentTarget,
     // The usual projects keep it already. Only folders elsewhere start without it.
-    project.added && !project.memory && menuItem('Store Claude’s memory in this project',
+    !project.root && !project.memory && menuItem('Store Claude’s memory in this project',
       () => api('PATCH', '/api/projects', { path: project.path, memory: true })),
     menuItem('Archive all ended sessions', async () => {
       const ended = [...state.sessions.values()].filter((item) => !item.hidden).concat(state.external)
@@ -500,12 +503,12 @@ async function move(item) {
   const others = usable().filter((project) => project.path !== item.cwd);
   if (!others.length) throw new Error('There is no other project yet. Create one first.');
   const from = state.projects.find((project) => project.path === item.project);
-  const { notes } = from ? await api('GET', `/api/memories?project=${encodeURIComponent(from.path)}`) : { notes: [] };
+  const { notes } = await api('GET', `/api/memories?session=${item.id}`);
   const target = select(others.map((project) => [project.path, project.name]), others[0].path);
   const bring = h('input', { type: 'checkbox', id: 'bring-memories', checked: notes.length > 0 });
   dialog('Move to another project', form([
     field('Project', target),
-    notes.length > 0 && h('label', { class: 'check', for: 'bring-memories' }, bring, h('span', {}, `Copy Claude’s ${notes.length === 1 ? 'memory' : `${notes.length} memories`} from ${from.name} as well`,
+    notes.length > 0 && h('label', { class: 'check', for: 'bring-memories' }, bring, h('span', {}, `Copy Claude’s ${notes.length === 1 ? 'memory' : `${notes.length} memories`} from ${from?.name || 'its project'} as well`,
       h('span', { class: 'hint', style: 'display:block' }, notes.join(', ')))),
     h('p', { class: 'hint' }, 'The conversation moves as a whole and keeps its ID. The session restarts once, so that it uses the project’s own memory.'),
   ].filter(Boolean), 'Move session', async () => {
@@ -719,8 +722,7 @@ const usualProject = () => usable().find((project) => !project.root) || usable()
 const isStarting = (project) => app.dataset.view === 'start' && startProject === project.path;
 
 function newSession(path) {
-  const project = state.projects.find((item) => item.path === path) || usualProject();
-  startProject = project?.path || null;
+  startIn(projectOf(path) || usualProject());
   // Closing the page does not lose what was filled in, least of all a stricter permission level.
   drawStart(carried());
   go('start');
@@ -736,6 +738,19 @@ const PRESETS = {
 };
 
 let filled = null; // reads what the form holds now
+let written = null; // the project it was drawn for
+
+function startIn(project) {
+  startProject = project?.path || null;
+  startQuick = Boolean(project?.root);
+}
+
+// What was written for a project does not go to another one because that left the list. Starting it
+// says so then, and the project can be chosen by hand.
+function projectOf(path) {
+  const project = state.projects.find((item) => item.path === path);
+  return project || (filled?.().prompt || formHasFiles() ? written : null);
+}
 
 // What stays when the form is drawn for another project: the prompt, and the permission level if it
 // is stricter. The rest only if it was picked by hand, and that project has no last choice of its own.
@@ -748,12 +763,14 @@ function carried() {
 function drawStart(kept = {}) {
   const page = $('#view-start');
   // It may have become a group meanwhile. The prompt still does not go anywhere else by itself.
-  const project = state.projects.find((item) => item.path === startProject) || usualProject();
+  const project = projectOf(startProject) || usualProject();
   if (!project) {
     page.replaceChildren(h('h2', {}, 'Create your first project'), h('p', { class: 'lead' }, 'A project is a folder. Its sessions are listed together.'),
       h('button', { class: 'primary', type: 'button', onclick: () => newProject() }, 'New project'));
     return;
   }
+  written = project;
+  if (startProject !== project.path) startIn(project);
   const last = project.last || {};
   const cli = options.clis.find((item) => item.id === (kept.cli || last.cli || 'claude')) || options.clis[0];
   if (!cli) return;
@@ -781,7 +798,7 @@ function drawStart(kept = {}) {
   page.replaceChildren(h('h2', {}, project.root ? 'New quick session' : 'New session'),
     h('p', { class: 'lead' }, project.root ? `For anything that belongs to no project. Runs in ${project.path}` : `Runs in ${project.path}`),
     form([
-      field('Project', select(usable(project.path).map((item) => [item.path, item.name]), project.path, (event) => { startProject = event.target.value; drawStart(carried()); })),
+      field('Project', select([...new Set([...usable(project.path), project])].map((item) => [item.path, item.name]), project.path, (event) => { startIn(projectOf(event.target.value)); drawStart(carried()); })),
       h('fieldset', { class: 'choice', 'aria-label': 'CLI' }, ...options.clis.map((item) => h('label', { class: `cli-${item.id}` },
         h('input', { type: 'radio', name: 'cli', value: item.id, checked: item.id === cli.id, onchange: () => { drawStart({ cli: item.id, byHand: true, prompt: prompt.value, permission: permission.value }); $(`#view-start input[value=${item.id}]`).focus(); } }),
         h('span', { class: 'mark' }), item.name))),
@@ -895,7 +912,10 @@ function alertUser({ session: id, kind, text }) {
 // Live state
 
 function apply(next) {
+  // A quick session that is being written goes along when the projects folder changes.
   state.projects = next.projects;
+  const quick = state.projects.find((project) => project.root);
+  if (startQuick && startProject !== quick.path) { startIn(quick); drawStart(filled?.()); }
   state.external = next.external;
   state.limits = next.limits;
   state.host = next.host;
@@ -908,7 +928,7 @@ function apply(next) {
     ready = true;
     layout.tabs = layout.tabs.filter(find);
     layout.panes = layout.panes.filter((id) => layout.tabs.includes(id));
-    startProject = usualProject()?.path || null;
+    startIn(usualProject());
     drawStart();
     go(layout.panes.length ? 'sessions' : 'start');
     if (isPhone() && !layout.panes.length) sidebar(true);
