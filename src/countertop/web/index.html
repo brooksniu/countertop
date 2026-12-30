@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#101217">
+  <title>Countertop</title>
+  <link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/vendor/xterm.css">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div id="app" data-view="start" data-sidebar="open">
+    <button id="toggle-sidebar" data-icon="panel-left" class="quiet" type="button" aria-label="Sidebar" aria-controls="sidebar"></button>
+    <aside id="sidebar" aria-label="Projects and sessions">
+      <header class="side-head">
+        <h1>Agents</h1>
+        <button id="new-project" data-icon="folder-plus" class="quiet" type="button" title="New project" aria-label="New project"></button>
+      </header>
+      <input id="filter" type="search" placeholder="Filter projects and sessions" aria-label="Filter projects and sessions" autocomplete="off">
+      <nav id="projects" aria-label="Projects"></nav>
+      <nav id="quick" aria-label="Quick sessions"></nav>
+      <footer class="side-foot">
+        <button data-opens="archive" data-icon="archive" class="quiet" type="button" title="Archived sessions" aria-label="Archived sessions"></button>
+        <button data-opens="usage" data-icon="chart-column" class="quiet" type="button" title="Usage" aria-label="Usage"></button>
+        <button data-opens="settings" data-icon="settings" class="quiet" type="button" title="Settings" aria-label="Settings"></button>
+      </footer>
+    </aside>
+    <div id="scrim"></div>
+    <main id="main">
+      <button id="back" data-icon="arrow-left" class="quiet" type="button" title="Back" aria-label="Back"></button>
+      <section id="view-start" class="page"></section>
+      <section id="view-sessions">
+        <div id="tabs" role="group" aria-label="Open sessions"></div>
+        <div id="panes"></div>
+        <div id="keys" role="toolbar" aria-label="Terminal keys"></div>
+      </section>
+      <section id="view-archive" class="page"></section>
+      <section id="view-usage" class="page"></section>
+      <section id="view-settings" class="page"></section>
+      <p id="offline" role="status" hidden></p>
+      <button id="strip" data-opens="usage" type="button"></button>
+    </main>
+  </div>
+  <dialog id="dialog"></dialog>
+  <div id="menu" popover></div>
+  <input id="picker" type="file" multiple hidden>
+  <div id="toasts" role="status" aria-live="polite"></div>
+  <script src="/static/vendor/xterm.js"></script>
+  <script src="/static/vendor/addon-fit.js"></script>
+  <script src="/static/vendor/addon-unicode11.js"></script>
+  <script src="/static/vendor/addon-web-links.js"></script>
+  <script src="/static/vendor/addon-webgl.js"></script>
+  <script type="module" src="/static/app.js"></script>
+</body>
+</html>
